@@ -1,0 +1,1213 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ChromaASCII LED 4K — Interactive Dot-Matrix Portrait Studio</title>
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Google Fonts: Inter, JetBrains Mono & Noto Sans Devanagari -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Noto+Sans+Devanagari:wght@500;700&display=swap"
+        rel="stylesheet" />
+
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #050507;
+            color: #f4f4f5;
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        /* Custom Range Sliders */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: rgba(255, 255, 255, 0.14);
+            height: 4px;
+            border-radius: 999px;
+            outline: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 13px;
+            height: 13px;
+            border-radius: 50%;
+            background: #38bdf8;
+            cursor: pointer;
+            box-shadow: 0 0 12px rgba(56, 189, 248, 0.85);
+            transition: transform 0.15s ease, background-color 0.15s ease;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.25);
+            background: #7dd3fc;
+        }
+
+        /* OLED Glassmorphic Studio Panel */
+        .glass-panel {
+            background: rgba(10, 11, 15, 0.84);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.09);
+            box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.95), inset 0 1px 0 0 rgba(255, 255, 255, 0.07);
+        }
+
+        /* Pitch-Black OLED Stage */
+        .canvas-stage {
+            background-color: #050507;
+            background-image: radial-gradient(circle at 50% 50%, rgba(56, 189, 248, 0.035) 0%, transparent 72%);
+        }
+    </style>
+</head>
+
+<body class="relative flex flex-col justify-between">
+    <!-- Main OLED Interactive Canvas Stage -->
+    <main class="canvas-stage relative w-full h-full flex items-center justify-center overflow-hidden">
+        <canvas id="asciiCanvas" class="cursor-crosshair block rounded-2xl shadow-2xl border border-white/5"></canvas>
+
+        <!-- Hidden File Input for Custom Photo & Video Upload -->
+        <input type="file" id="imageInput" accept="image/*,video/*" class="hidden" />
+
+        <!-- Drag & Drop Overlay -->
+        <div id="dropOverlay"
+            class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 backdrop-blur-md border-2 border-dashed border-sky-400/70 m-4 rounded-3xl">
+            <div class="text-center space-y-2">
+                <div class="text-4xl">✦</div>
+                <p class="text-lg font-semibold text-white">Drop your photo, GIF, or video here</p>
+                <p class="text-xs text-zinc-400">Instant 4K LED ASCII conversion</p>
+            </div>
+        </div>
+
+        <!-- Custom Toast Message Box -->
+        <div id="toastBox"
+            class="pointer-events-none fixed top-20 left-1/2 -translate-x-1/2 z-50 opacity-0 transition-all duration-300 translate-y-[-8px]">
+            <div
+                class="glass-panel px-5 py-2.5 rounded-full text-xs font-medium text-sky-300 border border-sky-400/30 flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-sky-400 animate-ping"></span>
+                <span id="toastText">4K LED ASCII Render Ready</span>
+            </div>
+        </div>
+    </main>
+
+    <!-- Top Floating Header Bar -->
+    <header id="topHeader"
+        class="fixed top-4 inset-x-4 z-20 flex flex-wrap items-center justify-between gap-3 pointer-events-none transition-all duration-300">
+        <!-- Brand & Resolution Badge -->
+        <div class="pointer-events-auto glass-panel rounded-2xl px-4 py-2.5 flex items-center gap-3">
+            <div
+                class="w-8 h-8 rounded-xl bg-gradient-to-br from-sky-400 via-fuchsia-500 to-amber-400 flex items-center justify-center font-mono font-bold text-xs text-black shadow-lg">
+                4K
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <h1 class="text-sm font-semibold tracking-tight text-white">ChromaASCII LED 4K</h1>
+                    <span id="gridStats" class="text-[10px] font-mono px-2 py-0.5 rounded-md bg-white/10 text-sky-300">
+                        0 × 0 glyphs
+                    </span>
+                </div>
+                <p class="text-[11px] text-zinc-400 hidden sm:block">Move cursor for calm water ripple · Click anywhere
+                    for full-image shine wave</p>
+            </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="pointer-events-auto flex items-center gap-2">
+            <button id="presetBtn"
+                class="cursor-pointer glass-panel hover:bg-white/10 text-zinc-200 px-3.5 py-2.5 rounded-xl text-xs font-medium transition flex items-center gap-1.5"
+                title="Switch built-in portraits & scenes">
+                <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" stroke-width="2"
+                    viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                        d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+                <span class="hidden sm:inline">Switch Portrait</span>
+            </button>
+
+            <button id="uploadBtn"
+                class="cursor-pointer bg-sky-400 hover:bg-sky-300 text-zinc-950 font-semibold px-4 py-2.5 rounded-xl text-xs transition shadow-lg shadow-sky-400/20 flex items-center gap-1.5">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                        d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                </svg>
+                <span>Upload Photo / GIF / Video</span>
+            </button>
+
+            <!-- Video Play/Pause & Mute Controls (Shown automatically when a video is loaded) -->
+            <div id="videoControls" class="hidden items-center gap-1.5">
+                <button id="videoPlayBtn"
+                    class="cursor-pointer glass-panel hover:bg-white/10 text-sky-300 px-3 py-2.5 rounded-xl text-xs font-medium transition flex items-center gap-1"
+                    title="Play / Pause Video">
+                    <span id="videoPlayIcon">⏸</span>
+                    <span class="hidden sm:inline" id="videoPlayLabel">Pause</span>
+                </button>
+                <button id="videoMuteBtn"
+                    class="cursor-pointer glass-panel hover:bg-white/10 text-zinc-200 p-2.5 rounded-xl text-xs transition"
+                    title="Toggle Video Audio">
+                    🔊
+                </button>
+            </div>
+
+            <button id="exportBtn"
+                class="cursor-pointer glass-panel hover:bg-white/10 text-white font-medium px-4 py-2.5 rounded-xl text-xs transition flex items-center gap-1.5"
+                title="Download Crisp 4K PNG Snapshot">
+                <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2"
+                    viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                        d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+                <span class="hidden sm:inline">Download 4K PNG</span>
+            </button>
+
+            <button id="toggleControlsBtn"
+                class="cursor-pointer glass-panel hover:bg-white/10 text-zinc-300 p-2.5 rounded-xl text-xs transition"
+                title="Toggle Control Dock">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                        d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+                </svg>
+            </button>
+
+            <button id="fullscreenBtn"
+                class="cursor-pointer glass-panel hover:bg-white/10 text-sky-300 p-2.5 rounded-xl text-xs transition flex items-center gap-1.5"
+                title="Full Screen View (Press F or Esc)">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                        d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+                </svg>
+                <span class="hidden md:inline">Full Screen</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Minimal Floating Exit Fullscreen Pill (Visible only in Full Screen Mode) -->
+    <button id="exitFullscreenBtn"
+        class="fixed top-4 right-4 z-30 hidden cursor-pointer glass-panel hover:bg-white/15 text-zinc-200 px-3.5 py-2 rounded-full text-xs font-medium items-center gap-1.5 opacity-60 hover:opacity-100 transition-opacity"
+        title="Exit Full Screen (F or Esc)">
+        <svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round"
+                d="M9 9V4.5M9 9H4.5M9 9L3.75 3.75M9 15v4.5M9 15H4.5M9 15l-5.25 5.25M15 9h4.5M15 9V4.5M15 9l5.25-5.25M15 15h4.5M15 15v4.5m0-4.5l5.25 5.25" />
+        </svg>
+        <span>Exit Full Screen</span>
+    </button>
+
+    <!-- Bottom Floating Glassmorphic Control Dock -->
+    <footer id="controlDock"
+        class="fixed bottom-4 inset-x-4 z-20 flex justify-center pointer-events-none transition-all duration-300">
+        <div class="pointer-events-auto glass-panel rounded-2xl p-3.5 sm:p-4 w-full max-w-6xl space-y-3">
+
+            <!-- Top Row: All Character Categories + Custom Character Input + Color Mode -->
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
+                <!-- Multi-Category Character Set Selector -->
+                <div class="sm:col-span-4">
+                    <label class="block text-[10px] uppercase tracking-wider text-zinc-400 font-semibold mb-1">Character
+                        Type (Har Prakar Ke Akshar)</label>
+                    <select id="charsetSelect"
+                        class="w-full bg-zinc-900/95 border border-white/15 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-sky-400">
+                        <option value="hybrid" selected>Hybrid Everything (Letters + Digits + Symbols + Stars)</option>
+                        <option value="classic">4K Portrait Classic (Dense ASCII)</option>
+                        <option value="numbers">Numbers &amp; Digits (0–9 Matrix)</option>
+                        <option value="alphabets">Alphabets &amp; Letters (A–Z / a–z)</option>
+                        <option value="symbols">Math &amp; Code Symbols (+ - = &lt; &gt; # @)</option>
+                        <option value="geometric">Geometric &amp; LED Dots (· ∘ ○ ◎ ● ■)</option>
+                        <option value="stars">Stars, Hearts &amp; Sparkles (✦ ★ ♥ ✿ ❁)</option>
+                        <option value="devanagari">Devanagari &amp; Indic (क ग च त प म र स ॐ)</option>
+                        <option value="katakana">Katakana &amp; Cyber (ｱ ｳ ｴ ｵ ｶ ｷ ｸ ｹ ｺ)</option>
+                        <option value="custom">Custom Text / Name / Emojis →</option>
+                    </select>
+                </div>
+
+                <!-- Custom Characters Input Field -->
+                <div class="sm:col-span-4">
+                    <label class="block text-[10px] uppercase tracking-wider text-zinc-400 font-semibold mb-1">Custom
+                        Characters / Name (Dark → Bright)</label>
+                    <input type="text" id="customCharsInput" value=" .·:+=*#%@★♥ॐ"
+                        placeholder="Type any letters, numbers, symbols..."
+                        class="w-full bg-zinc-900/95 border border-white/15 rounded-xl px-3 py-1.5 text-xs font-mono text-sky-200 focus:outline-none focus:border-sky-400" />
+                </div>
+
+                <!-- Color Palette Mode -->
+                <div class="sm:col-span-4">
+                    <label class="block text-[10px] uppercase tracking-wider text-zinc-400 font-semibold mb-1">LED Color
+                        Mode</label>
+                    <select id="colorModeSelect"
+                        class="w-full bg-zinc-900/95 border border-white/15 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-sky-400">
+                        <option value="original" selected>True Original Color (Vivid)</option>
+                        <option value="warmPortrait">Warm Studio Portrait (Gold &amp; Rose)</option>
+                        <option value="neonCyber">Neon Cyber (Cyan &amp; Magenta)</option>
+                        <option value="oledWhite">Pure OLED Silver / White</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Bottom Row: Sliders & Shine Trigger -->
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 sm:gap-4 items-center pt-1 border-t border-white/10">
+                <!-- 1. 4K Grid Density -->
+                <div>
+                    <div
+                        class="flex justify-between text-[10px] uppercase tracking-wider text-zinc-400 font-semibold mb-1">
+                        <span>4K Density</span>
+                        <span id="densityVal" class="text-sky-400 font-mono">6px</span>
+                    </div>
+                    <input type="range" id="densitySlider" min="4" max="14" step="1" value="6" class="w-full" />
+                </div>
+
+                <!-- 2. Brightness / LED Glow -->
+                <div>
+                    <div
+                        class="flex justify-between text-[10px] uppercase tracking-wider text-zinc-400 font-semibold mb-1">
+                        <span>Brightness / Glow</span>
+                        <span id="brightnessVal" class="text-sky-400 font-mono">1.20x</span>
+                    </div>
+                    <input type="range" id="brightnessSlider" min="0.7" max="2.0" step="0.05" value="1.20"
+                        class="w-full" />
+                </div>
+
+                <!-- 3. Contrast -->
+                <div>
+                    <div
+                        class="flex justify-between text-[10px] uppercase tracking-wider text-zinc-400 font-semibold mb-1">
+                        <span>Contrast</span>
+                        <span id="contrastVal" class="text-sky-400 font-mono">1.22</span>
+                    </div>
+                    <input type="range" id="contrastSlider" min="0.7" max="1.9" step="0.05" value="1.22"
+                        class="w-full" />
+                </div>
+
+                <!-- 4. Water Ripple Strength -->
+                <div>
+                    <div
+                        class="flex justify-between text-[10px] uppercase tracking-wider text-zinc-400 font-semibold mb-1">
+                        <span>Water Ripple</span>
+                        <span id="rippleStrengthVal" class="text-sky-400 font-mono">10px</span>
+                    </div>
+                    <input type="range" id="rippleStrengthSlider" min="4" max="26" step="1" value="10" class="w-full" />
+                </div>
+
+                <!-- 5. Trigger Full-Image Shine Button -->
+                <div class="col-span-2 sm:col-span-1">
+                    <button id="triggerShineBtn"
+                        class="cursor-pointer w-full py-2 px-3 rounded-xl bg-gradient-to-r from-sky-500/25 via-fuchsia-500/25 to-amber-400/25 hover:from-sky-500/40 hover:to-amber-400/40 border border-sky-400/40 text-sky-200 text-xs font-semibold tracking-wide transition flex items-center justify-center gap-1.5">
+                        <span>✦</span>
+                        <span>Trigger Shine Wave</span>
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </footer>
+
+    <script>
+        /**
+         * ============================================================================
+         * CHROMA-ASCII LED 4K PORTRAIT STUDIO
+         * Complete Self-Contained Engine:
+         * - Multi-category character ramps (Hybrid, Digits, Alphabets, Devanagari, etc.)
+         * - Calm water ripples that spawn ONLY when the cursor moves and spread slowly
+         * - Click-origin water shockwave + full-image prismatic shine sweep
+         * - Smooth zoom-out settle animation upon converting any image into ASCII
+         * ============================================================================
+         */
+
+        const canvas = document.getElementById("asciiCanvas");
+        const ctx = canvas.getContext("2d", { alpha: false });
+
+        const sampleCanvas = document.createElement("canvas");
+        const sampleCtx = sampleCanvas.getContext("2d", { willReadFrequently: true });
+
+        const CHAR_SETS = {
+            classic: " .'`^\",:;Il!i><~+_-?][}{1)(|\\/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$",
+            numbers: " .·:1742356908#",
+            alphabets: " .·:ilIjtfrxnuvczXYUJCLQ0OZMWB@",
+            symbols: " .·:;+-=<>~^*/\\|(){}[]?!&$#%@",
+            geometric: " ·∘○◌◎●◐◑◒◓◔◕◖◗■",
+            stars: " .·✦✧⋆★☆♡♥✿❀❁",
+            devanagari: " .·।कगचजटडतदपबमरलवशसहक्षज्ञॐ",
+            katakana: " .·ｦｱｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ",
+            hybrid: " .·:1i+7c*4o=0Z✦#क★MWॐ@■",
+            custom: " .·:+=*#%@★♥ॐ"
+        };
+
+        const state = {
+            cellSize: 6,
+            charset: "hybrid",
+            customChars: " .·:+=*#%@★♥ॐ",
+            colorMode: "original",
+            brightness: 1.20,
+            contrast: 1.22,
+            rippleStrength: 10,
+            presetIndex: 0,
+            dpr: Math.min(window.devicePixelRatio || 1, 2),
+            logicalWidth: 0,
+            logicalHeight: 0,
+            cols: 0,
+            rows: 0,
+            isFullscreen: false,
+            zoomScale: 1.0,
+            zoomStartTime: 0,
+            zoomDuration: 1150
+        };
+
+        let asciiGrid = [];
+        let currentSourceImage = null;
+        let activeVideoEl = null;
+        let isVideoMode = false;
+        let gifFrames = [];
+        let isGifMode = false;
+        let gifPlaying = true;
+        let gifFrameIndex = 0;
+        let gifLastFrameTime = 0;
+        let waterRipples = [];
+        let lastMousePos = { x: null, y: null, time: 0 };
+
+        function stopActiveMedia() {
+            if (activeVideoEl) {
+                activeVideoEl.pause();
+                if (activeVideoEl.src && activeVideoEl.src.startsWith("blob:")) {
+                    URL.revokeObjectURL(activeVideoEl.src);
+                }
+                activeVideoEl = null;
+            }
+            isVideoMode = false;
+            isGifMode = false;
+            gifFrames = [];
+            gifFrameIndex = 0;
+            const vc = document.getElementById("videoControls");
+            vc.classList.add("hidden");
+            vc.classList.remove("flex");
+            document.getElementById("videoMuteBtn").classList.remove("hidden");
+        }
+
+        // ============================================================================
+        // 1. BUILT-IN HIGH-CONTRAST STUDIO ARTWORKS (NO EXTERNAL NETWORK REQUIRED)
+        // ============================================================================
+        function createPresetCanvas(index) {
+            const off = document.createElement("canvas");
+            const w = 960;
+            const h = 960;
+            off.width = w;
+            off.height = h;
+            const c = off.getContext("2d");
+
+            // Pitch-black studio backdrop
+            c.fillStyle = "#030305";
+            c.fillRect(0, 0, w, h);
+
+            if (index === 0) {
+                // PRESET 2: Cosmic Cyber Prism & Geometric Sun
+                const grad = c.createLinearGradient(140, 140, 820, 820);
+                grad.addColorStop(0, "#38bdf8");
+                grad.addColorStop(0.5, "#f43f5e");
+                grad.addColorStop(1, "#fbbf24");
+                c.strokeStyle = grad;
+                c.lineWidth = 10;
+                for (let i = 0; i < 18; i++) {
+                    c.save();
+                    c.translate(w / 2, h / 2);
+                    c.rotate((i * Math.PI) / 18);
+                    const size = 140 + i * 22;
+                    c.strokeRect(-size / 2, -size / 2, size, size);
+                    c.restore();
+                }
+            } else if (index === 1) {
+                // PRESET 1: Prismatic Neon Mandala & Lotus Bloom
+                const cx = w / 2;
+                const cy = h / 2;
+                for (let ring = 14; ring >= 1; ring--) {
+                    const radius = ring * 28;
+                    const petals = 12 + (ring % 2) * 6;
+                    const hue = (ring * 26) % 360;
+                    c.strokeStyle = `hsl(${hue}, 95%, 64%)`;
+                    c.lineWidth = 5;
+                    for (let p = 0; p < petals; p++) {
+                        const a = (p / petals) * Math.PI * 2 + ring * 0.14;
+                        const px = cx + Math.cos(a) * radius;
+                        const py = cy + Math.sin(a) * radius;
+                        c.beginPath();
+                        c.arc(px, py, 24, 0, Math.PI * 2);
+                        c.stroke();
+                    }
+                }
+                const core = c.createRadialGradient(cx, cy, 5, cx, cy, 110);
+                core.addColorStop(0, "#ffffff");
+                core.addColorStop(0.5, "#38bdf8");
+                core.addColorStop(1, "rgba(0,0,0,0)");
+                c.fillStyle = core;
+                c.beginPath();
+                c.arc(cx, cy, 110, 0, Math.PI * 2);
+                c.fill();
+            } else {
+                // PRESET 0: Warm Golden & Rose Studio Portrait Silhouette
+                const halo = c.createRadialGradient(w * 0.5, h * 0.44, 40, w * 0.5, h * 0.48, 430);
+                halo.addColorStop(0, "rgba(255, 210, 170, 0.35)");
+                halo.addColorStop(0.55, "rgba(219, 112, 147, 0.14)");
+                halo.addColorStop(1, "rgba(0, 0, 0, 0)");
+                c.fillStyle = halo;
+                c.fillRect(0, 0, w, h);
+
+                // Flowing dark silk hair
+                const hairGrad = c.createLinearGradient(220, 150, 740, 880);
+                hairGrad.addColorStop(0, "#3b232b");
+                hairGrad.addColorStop(0.45, "#693b47");
+                hairGrad.addColorStop(1, "#241319");
+                c.fillStyle = hairGrad;
+                c.beginPath();
+                c.moveTo(230, 880);
+                c.bezierCurveTo(210, 480, 290, 170, 485, 165);
+                c.bezierCurveTo(690, 170, 775, 480, 755, 880);
+                c.closePath();
+                c.fill();
+
+                // Hair rim highlights
+                c.strokeStyle = "#f7d6e0";
+                c.lineWidth = 7;
+                for (let s = -4; s <= 4; s++) {
+                    c.globalAlpha = 0.28;
+                    c.beginPath();
+                    c.moveTo(485 + s * 22, 185);
+                    c.quadraticCurveTo(485 + s * 58, 520, 485 + s * 66, 860);
+                    c.stroke();
+                }
+                c.globalAlpha = 1;
+
+                // Neck & shoulders
+                const skinGrad = c.createRadialGradient(470, 430, 30, 485, 480, 260);
+                skinGrad.addColorStop(0, "#ffe4cf");
+                skinGrad.addColorStop(0.6, "#eab08a");
+                skinGrad.addColorStop(1, "#a86448");
+                c.fillStyle = skinGrad;
+                c.beginPath();
+                c.moveTo(395, 570);
+                c.lineTo(360, 880);
+                c.lineTo(615, 880);
+                c.lineTo(575, 570);
+                c.closePath();
+                c.fill();
+
+                // Face oval
+                c.beginPath();
+                c.ellipse(485, 415, 148, 192, -0.04, 0, Math.PI * 2);
+                c.fill();
+
+                // Expressive eyes & brows
+                c.fillStyle = "#1c0e12";
+                c.beginPath();
+                c.ellipse(425, 385, 28, 13, -0.05, 0, Math.PI * 2);
+                c.ellipse(545, 382, 28, 13, 0.05, 0, Math.PI * 2);
+                c.fill();
+
+                // Catchlights in eyes
+                c.fillStyle = "#ffffff";
+                c.beginPath();
+                c.arc(419, 381, 5, 0, Math.PI * 2);
+                c.arc(539, 378, 5, 0, Math.PI * 2);
+                c.fill();
+
+                // Eyebrows
+                c.strokeStyle = "#261217";
+                c.lineWidth = 9;
+                c.lineCap = "round";
+                c.beginPath();
+                c.moveTo(385, 355);
+                c.quadraticCurveTo(425, 340, 462, 354);
+                c.moveTo(508, 352);
+                c.quadraticCurveTo(545, 338, 585, 352);
+                c.stroke();
+
+                // Nose highlight
+                c.strokeStyle = "#fff5eb";
+                c.lineWidth = 6;
+                c.beginPath();
+                c.moveTo(485, 385);
+                c.lineTo(481, 452);
+                c.stroke();
+
+                // Rose-ruby lips
+                c.fillStyle = "#b8324f";
+                c.beginPath();
+                c.moveTo(435, 502);
+                c.quadraticCurveTo(485, 484, 535, 502);
+                c.quadraticCurveTo(485, 536, 435, 502);
+                c.fill();
+                c.fillStyle = "#ffe6ec";
+                c.fillRect(454, 499, 62, 5);
+
+                // Graceful hand resting near cheek
+                c.fillStyle = "#f7cfb4";
+                c.beginPath();
+                c.roundRect(310, 445, 62, 195, 30);
+                c.fill();
+
+            }
+
+            return off;
+        }
+
+        // ============================================================================
+        // 2. SAMPLE IMAGE PIXELS & BUILD 4K ASCII CELL GRID
+        // ============================================================================
+        function getActiveRamp() {
+            if (state.charset === "custom") {
+                const cleaned = state.customChars || " .:*#@";
+                return cleaned.startsWith(" ") ? cleaned : " " + cleaned;
+            }
+            return CHAR_SETS[state.charset] || CHAR_SETS.hybrid;
+        }
+
+        function applyColorMode(r, g, b, lum) {
+            if (state.colorMode === "warmPortrait") {
+                return [
+                    Math.min(255, r * 1.15 + lum * 32),
+                    Math.min(255, g * 0.96 + lum * 18),
+                    Math.min(255, b * 0.85 + lum * 12)
+                ];
+            }
+            if (state.colorMode === "neonCyber") {
+                return [
+                    Math.min(255, r * 0.65 + (1 - lum) * 140),
+                    Math.min(255, g * 1.1 + lum * 55),
+                    Math.min(255, b * 1.35 + 45)
+                ];
+            }
+            if (state.colorMode === "oledWhite") {
+                const v = Math.min(255, lum * 255);
+                return [v, v, Math.min(255, v * 1.04)];
+            }
+            return [r, g, b];
+        }
+
+        function buildAsciiFromSource(source, triggerZoom = true) {
+            if (!source) return;
+            currentSourceImage = source;
+
+            const srcW = source.videoWidth || source.width || source.naturalWidth || 800;
+            const srcH = source.videoHeight || source.height || source.naturalHeight || 800;
+
+            // Expand to full screen edges when Full Screen View is active
+            const maxW = state.isFullscreen ? window.innerWidth : Math.min(window.innerWidth - 32, 1180);
+            const maxH = state.isFullscreen ? window.innerHeight : Math.min(window.innerHeight - 235, 860);
+            const ratio = Math.min(maxW / srcW, maxH / srcH);
+
+            const targetW = Math.max(240, Math.floor(srcW * ratio));
+            const targetH = Math.max(240, Math.floor(srcH * ratio));
+
+            state.logicalWidth = targetW;
+            state.logicalHeight = targetH;
+
+            canvas.width = Math.floor(targetW * state.dpr);
+            canvas.height = Math.floor(targetH * state.dpr);
+            canvas.style.width = `${targetW}px`;
+            canvas.style.height = `${targetH}px`;
+
+            // Smooth gentle zoom-out settle effect after converting image to ASCII
+            if (triggerZoom) {
+                state.zoomScale = 1.07;
+                state.zoomStartTime = performance.now();
+            }
+
+            const step = state.cellSize;
+            const cols = Math.floor(targetW / step);
+            const rows = Math.floor(targetH / step);
+            state.cols = cols;
+            state.rows = rows;
+
+            sampleCanvas.width = cols;
+            sampleCanvas.height = rows;
+            sampleCtx.clearRect(0, 0, cols, rows);
+            sampleCtx.drawImage(source, 0, 0, cols, rows);
+
+            const imgData = sampleCtx.getImageData(0, 0, cols, rows).data;
+            const ramp = getActiveRamp();
+            const rampLen = ramp.length;
+
+            const grid = new Array(cols * rows);
+            let ptr = 0;
+
+            for (let row = 0; row < rows; row++) {
+                const cy = row * step + step * 0.5;
+                for (let col = 0; col < cols; col++) {
+                    const cx = col * step + step * 0.5;
+                    const idx = (row * cols + col) * 4;
+
+                    let r = imgData[idx];
+                    let g = imgData[idx + 1];
+                    let b = imgData[idx + 2];
+
+                    // Apply Contrast & Brightness
+                    r = ((r / 255 - 0.5) * state.contrast + 0.5) * 255 * state.brightness;
+                    g = ((g / 255 - 0.5) * state.contrast + 0.5) * 255 * state.brightness;
+                    b = ((b / 255 - 0.5) * state.contrast + 0.5) * 255 * state.brightness;
+
+                    r = Math.max(0, Math.min(255, r));
+                    g = Math.max(0, Math.min(255, g));
+                    b = Math.max(0, Math.min(255, b));
+
+                    const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+                    [r, g, b] = applyColorMode(r, g, b, lum);
+
+                    const charIdx = Math.min(rampLen - 1, Math.floor(lum * rampLen));
+                    const char = ramp[charIdx];
+
+                    grid[ptr++] = { cx, cy, r, g, b, lum, char };
+                }
+            }
+
+            asciiGrid = grid;
+            document.getElementById("gridStats").textContent = `${cols} × ${rows} glyphs`;
+        }
+
+        // ============================================================================
+        // 3. 60FPS RENDER LOOP: CALM WATER RIPPLES + GENTLE ZOOM-OUT SETTLE
+        // ============================================================================
+        function renderLoop(now) {
+            // Live Video Frame Sampling into 4K ASCII Grid
+            if (isVideoMode && activeVideoEl && !activeVideoEl.paused && !activeVideoEl.ended && activeVideoEl.readyState >= 2) {
+                buildAsciiFromSource(activeVideoEl, false);
+            }
+
+            // Live Animated GIF Frame Playback into 4K ASCII Grid
+            if (isGifMode && gifPlaying && gifFrames.length > 0) {
+                const currentFrame = gifFrames[gifFrameIndex];
+                if (now - gifLastFrameTime >= currentFrame.delay) {
+                    gifLastFrameTime = now;
+                    gifFrameIndex = (gifFrameIndex + 1) % gifFrames.length;
+                    buildAsciiFromSource(gifFrames[gifFrameIndex].canvas, false);
+                }
+            }
+
+            // Smooth ease-out cubic zoom settle (1.07 -> 1.00) after ASCII conversion
+            if (state.zoomScale > 1.0001) {
+                const zElapsed = now - state.zoomStartTime;
+                const zProg = Math.min(1, zElapsed / state.zoomDuration);
+                const easeOut = 1 - Math.pow(1 - zProg, 3);
+                state.zoomScale = 1.07 - 0.07 * easeOut;
+            } else {
+                state.zoomScale = 1.0;
+            }
+
+            ctx.save();
+            ctx.scale(state.dpr, state.dpr);
+
+            // Pitch-black OLED backdrop
+            ctx.fillStyle = "#050507";
+            ctx.fillRect(0, 0, state.logicalWidth, state.logicalHeight);
+
+            // Apply subtle centered zoom-out transform
+            if (state.zoomScale > 1.0001) {
+                const cx = state.logicalWidth * 0.5;
+                const cy = state.logicalHeight * 0.5;
+                ctx.translate(cx, cy);
+                ctx.scale(state.zoomScale, state.zoomScale);
+                ctx.translate(-cx, -cy);
+            }
+
+            const fontSize = Math.max(5, Math.round(state.cellSize * 1.15));
+            ctx.font = `700 ${fontSize}px "JetBrains Mono", "Noto Sans Devanagari", monospace`;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+
+            // Prune finished ripples
+            waterRipples = waterRipples.filter(rp => (now - rp.startTime) < rp.duration);
+
+            const len = asciiGrid.length;
+            for (let i = 0; i < len; i++) {
+                const cell = asciiGrid[i];
+                if (cell.char === " " || cell.lum < 0.035) continue;
+
+                let drawX = cell.cx;
+                let drawY = cell.cy;
+                let r = cell.r;
+                let g = cell.g;
+                let b = cell.b;
+
+                // Smooth Calm Water Ripples spreading slowly across the image
+                if (waterRipples.length > 0) {
+                    for (let s = 0; s < waterRipples.length; s++) {
+                        const rp = waterRipples[s];
+                        const elapsed = now - rp.startTime;
+                        const progress = elapsed / rp.duration; // 0 -> 1
+
+                        // Smooth ease-out expansion like a stone dropped in still water
+                        const easeProg = 1 - Math.pow(1 - progress, 1.65);
+                        const waveRadius = easeProg * rp.maxRadius;
+
+                        const sdx = cell.cx - rp.x;
+                        const sdy = cell.cy - rp.y;
+                        const sDist = Math.sqrt(sdx * sdx + sdy * sdy);
+                        const distFromFront = Math.abs(sDist - waveRadius);
+
+                        if (distFromFront < rp.bandWidth && sDist > 0.001) {
+                            const bandNorm = 1 - distFromFront / rp.bandWidth;
+                            const bell = Math.sin(bandNorm * Math.PI);
+                            const fade = Math.pow(1 - progress, 1.35);
+                            const env = bell * fade;
+
+                            const osc = Math.sin((sDist - waveRadius) * rp.freq);
+                            const disp = env * osc * (state.rippleStrength * rp.ampScale);
+
+                            drawX += (sdx / sDist) * disp;
+                            drawY += (sdy / sDist) * disp;
+
+                            const crestGlow = Math.max(0, osc) * env;
+                            r = Math.min(255, r + crestGlow * rp.glowR);
+                            g = Math.min(255, g + crestGlow * rp.glowG);
+                            b = Math.min(255, b + crestGlow * rp.glowB);
+                        }
+
+                        // Full-image gentle prismatic shine sweep (triggered on click)
+                        if (rp.hasFullShine) {
+                            const diagPos = (cell.cx / state.logicalWidth) * 0.65 + (cell.cy / state.logicalHeight) * 0.35;
+                            const shineCenter = -0.25 + progress * 1.5;
+                            const shineWidth = 0.28;
+                            const shineDist = Math.abs(diagPos - shineCenter);
+
+                            if (shineDist < shineWidth) {
+                                const shineIntensity = Math.cos((shineDist / shineWidth) * (Math.PI * 0.5));
+                                const beam = shineIntensity * shineIntensity * (1 - progress * 0.3);
+
+                                r = Math.min(255, r + beam * 155);
+                                g = Math.min(255, g + beam * 150);
+                                b = Math.min(255, b + beam * 145);
+                            }
+                        }
+                    }
+                }
+
+                ctx.fillStyle = `rgb(${r | 0},${g | 0},${b | 0})`;
+                ctx.fillText(cell.char, drawX, drawY);
+            }
+
+            ctx.restore();
+            requestAnimationFrame(renderLoop);
+        }
+
+        // ============================================================================
+        // 4. INTERACTIVE EVENTS, FILE UPLOAD & 4K PNG EXPORT
+        // ============================================================================
+        function getCanvasCoords(clientX, clientY) {
+            const rect = canvas.getBoundingClientRect();
+            return {
+                x: clientX - rect.left,
+                y: clientY - rect.top
+            };
+        }
+
+        // Calm water ripple spawned ONLY when the cursor actually moves
+        function spawnMouseWaterWake(x, y) {
+            const now = performance.now();
+            if (lastMousePos.x !== null) {
+                const dx = x - lastMousePos.x;
+                const dy = y - lastMousePos.y;
+                const movedDist = Math.hypot(dx, dy);
+                if (movedDist < 4 || now - lastMousePos.time < 55) return;
+            }
+            lastMousePos = { x, y, time: now };
+
+            const maxDim = Math.max(state.logicalWidth, state.logicalHeight);
+            waterRipples.push({
+                x,
+                y,
+                startTime: now,
+                duration: 2400,
+                maxRadius: maxDim * 0.52,
+                bandWidth: 95,
+                freq: 0.085,
+                ampScale: 0.42,
+                glowR: 45,
+                glowG: 90,
+                glowB: 120,
+                hasFullShine: false
+            });
+
+            if (waterRipples.length > 14) {
+                waterRipples.shift();
+            }
+        }
+
+        // Click-origin water shockwave + full-image prismatic shine sweep
+        function triggerShockwaveAndShine(x, y) {
+            const maxDim = Math.hypot(state.logicalWidth, state.logicalHeight);
+            waterRipples.push({
+                x,
+                y,
+                startTime: performance.now(),
+                duration: 2650,
+                maxRadius: maxDim * 1.15,
+                bandWidth: 145,
+                freq: 0.068,
+                ampScale: 1.0,
+                glowR: 115,
+                glowG: 145,
+                glowB: 175,
+                hasFullShine: true
+            });
+        }
+
+        canvas.addEventListener("pointermove", (e) => {
+            const pos = getCanvasCoords(e.clientX, e.clientY);
+            spawnMouseWaterWake(pos.x, pos.y);
+        });
+
+        canvas.addEventListener("pointerleave", () => {
+            lastMousePos.x = null;
+            lastMousePos.y = null;
+        });
+
+        canvas.addEventListener("pointerdown", (e) => {
+            const pos = getCanvasCoords(e.clientX, e.clientY);
+            triggerShockwaveAndShine(pos.x, pos.y);
+        });
+
+        // Spacebar shortcut for Full-Portrait Shine Wave & 'F' / 'Escape' for Full Screen View
+        window.addEventListener("keydown", (e) => {
+            if (document.activeElement.tagName === "INPUT") return;
+            if (e.code === "Space") {
+                e.preventDefault();
+                triggerShockwaveAndShine(state.logicalWidth * 0.5, state.logicalHeight * 0.5);
+            } else if (e.key === "f" || e.key === "F") {
+                e.preventDefault();
+                toggleFullscreenView();
+            } else if (e.key === "Escape" && state.isFullscreen) {
+                toggleFullscreenView(false);
+            }
+        });
+
+        // Full Screen View Toggle (Browser Fullscreen API + Immersive Edge-to-Edge Canvas)
+        const topHeader = document.getElementById("topHeader");
+        const exitFullscreenBtn = document.getElementById("exitFullscreenBtn");
+
+        function applyFullscreenUI(active) {
+            state.isFullscreen = active;
+            if (active) {
+                topHeader.classList.add("opacity-0", "-translate-y-6", "pointer-events-none");
+                controlDock.classList.add("opacity-0", "translate-y-8", "pointer-events-none");
+                canvas.classList.remove("rounded-2xl", "border", "border-white/5");
+                exitFullscreenBtn.classList.remove("hidden");
+                exitFullscreenBtn.classList.add("flex");
+            } else {
+                topHeader.classList.remove("opacity-0", "-translate-y-6", "pointer-events-none");
+                controlDock.classList.remove("opacity-0", "translate-y-8", "pointer-events-none");
+                canvas.classList.add("rounded-2xl", "border", "border-white/5");
+                exitFullscreenBtn.classList.add("hidden");
+                exitFullscreenBtn.classList.remove("flex");
+            }
+            if (currentSourceImage) buildAsciiFromSource(currentSourceImage, true);
+        }
+
+        async function toggleFullscreenView(forceState) {
+            const targetState = typeof forceState === "boolean" ? forceState : !state.isFullscreen;
+            try {
+                if (targetState && !document.fullscreenElement && document.documentElement.requestFullscreen) {
+                    await document.documentElement.requestFullscreen();
+                } else if (!targetState && document.fullscreenElement && document.exitFullscreen) {
+                    await document.exitFullscreen();
+                }
+            } catch (_) {
+                // Fallback smoothly to immersive viewport fullscreen if browser blocks native fullscreen
+            }
+            applyFullscreenUI(targetState);
+        }
+
+        document.getElementById("fullscreenBtn").addEventListener("click", () => toggleFullscreenView(true));
+        exitFullscreenBtn.addEventListener("click", () => toggleFullscreenView(false));
+        document.addEventListener("fullscreenchange", () => {
+            if (!document.fullscreenElement && state.isFullscreen) {
+                applyFullscreenUI(false);
+            }
+        });
+
+        // Toast notification helper
+        let toastTimer = null;
+        function showToast(msg) {
+            const box = document.getElementById("toastBox");
+            document.getElementById("toastText").textContent = msg;
+            box.classList.remove("opacity-0", "translate-y-[-8px]");
+            box.classList.add("opacity-100", "translate-y-0");
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                box.classList.add("opacity-0", "translate-y-[-8px]");
+                box.classList.remove("opacity-100", "translate-y-0");
+            }, 2400);
+        }
+
+        // Handle uploaded image, animated GIF, or video file
+        async function handleImageFile(file) {
+            if (!file) return;
+
+            // 1. Animated GIF support via WebCodecs ImageDecoder (with static fallback)
+            if (file.type === "image/gif") {
+                stopActiveMedia();
+                if ("ImageDecoder" in window) {
+                    try {
+                        const buffer = await file.arrayBuffer();
+                        const decoder = new ImageDecoder({ data: buffer, type: "image/gif" });
+                        await decoder.tracks.ready;
+                        const frameCount = decoder.tracks.selectedTrack.frameCount;
+
+                        if (frameCount > 1) {
+                            const extracted = [];
+                            for (let i = 0; i < frameCount; i++) {
+                                const res = await decoder.decode({ frameIndex: i });
+                                const frameCanvas = document.createElement("canvas");
+                                frameCanvas.width = res.image.displayWidth;
+                                frameCanvas.height = res.image.displayHeight;
+                                frameCanvas.getContext("2d").drawImage(res.image, 0, 0);
+                                const delayMs = Math.max(20, Math.round((res.image.duration || 80000) / 1000));
+                                res.image.close();
+                                extracted.push({ canvas: frameCanvas, delay: delayMs });
+                            }
+                            decoder.close();
+
+                            gifFrames = extracted;
+                            isGifMode = true;
+                            gifPlaying = true;
+                            gifFrameIndex = 0;
+                            gifLastFrameTime = performance.now();
+
+                            const vc = document.getElementById("videoControls");
+                            vc.classList.remove("hidden");
+                            vc.classList.add("flex");
+                            document.getElementById("videoPlayIcon").textContent = "⏸";
+                            document.getElementById("videoPlayLabel").textContent = "Pause";
+                            document.getElementById("videoMuteBtn").classList.add("hidden");
+
+                            buildAsciiFromSource(gifFrames[0].canvas, true);
+                            showToast(`Animated GIF (${frameCount} frames) in 4K ASCII!`);
+                            return;
+                        }
+                    } catch (_) {
+                        // Fallback to standard single-frame image load if ImageDecoder fails
+                    }
+                }
+            }
+
+            // 2. Video support (MP4, WebM, MOV, etc.)
+            if (file.type.startsWith("video/")) {
+                stopActiveMedia();
+                const url = URL.createObjectURL(file);
+                const video = document.createElement("video");
+                video.src = url;
+                video.loop = true;
+                video.muted = false;
+                video.playsInline = true;
+                video.crossOrigin = "anonymous";
+
+                video.onloadeddata = () => {
+                    activeVideoEl = video;
+                    isVideoMode = true;
+                    const vc = document.getElementById("videoControls");
+                    vc.classList.remove("hidden");
+                    vc.classList.add("flex");
+                    document.getElementById("videoPlayIcon").textContent = "⏸";
+                    document.getElementById("videoPlayLabel").textContent = "Pause";
+                    document.getElementById("videoMuteBtn").classList.remove("hidden");
+                    document.getElementById("videoMuteBtn").textContent = "🔊";
+
+                    video.play().catch(() => {
+                        video.muted = true;
+                        document.getElementById("videoMuteBtn").textContent = "🔇";
+                        video.play();
+                    });
+
+                    buildAsciiFromSource(video, true);
+                    showToast("Live 4K Video ASCII Playing!");
+                };
+                return;
+            }
+
+            // 3. Static Image support (JPG, PNG, WebP, SVG, etc.)
+            if (!file.type.startsWith("image/")) return;
+            stopActiveMedia();
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                const img = new Image();
+                img.onload = () => {
+                    buildAsciiFromSource(img, true);
+                    showToast("Converted to 4K LED ASCII!");
+                };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // Video & GIF Play/Pause + Audio Mute Buttons
+        document.getElementById("videoPlayBtn").addEventListener("click", () => {
+            if (isGifMode) {
+                gifPlaying = !gifPlaying;
+                document.getElementById("videoPlayIcon").textContent = gifPlaying ? "⏸" : "▶";
+                document.getElementById("videoPlayLabel").textContent = gifPlaying ? "Pause" : "Play";
+                return;
+            }
+            if (!activeVideoEl) return;
+            if (activeVideoEl.paused) {
+                activeVideoEl.play();
+                document.getElementById("videoPlayIcon").textContent = "⏸";
+                document.getElementById("videoPlayLabel").textContent = "Pause";
+            } else {
+                activeVideoEl.pause();
+                document.getElementById("videoPlayIcon").textContent = "▶";
+                document.getElementById("videoPlayLabel").textContent = "Play";
+            }
+        });
+
+        document.getElementById("videoMuteBtn").addEventListener("click", () => {
+            if (!activeVideoEl) return;
+            activeVideoEl.muted = !activeVideoEl.muted;
+            document.getElementById("videoMuteBtn").textContent = activeVideoEl.muted ? "🔇" : "🔊";
+        });
+
+        const imageInput = document.getElementById("imageInput");
+        document.getElementById("uploadBtn").addEventListener("click", () => imageInput.click());
+        imageInput.addEventListener("change", (e) => handleImageFile(e.target.files[0]));
+
+        // Drag & Drop support
+        const dropOverlay = document.getElementById("dropOverlay");
+        window.addEventListener("dragover", (e) => {
+            e.preventDefault();
+            dropOverlay.classList.remove("hidden");
+            dropOverlay.classList.add("flex");
+        });
+        window.addEventListener("dragleave", (e) => {
+            if (e.relatedTarget === null) {
+                dropOverlay.classList.add("hidden");
+                dropOverlay.classList.remove("flex");
+            }
+        });
+        window.addEventListener("drop", (e) => {
+            e.preventDefault();
+            dropOverlay.classList.add("hidden");
+            dropOverlay.classList.remove("flex");
+            if (e.dataTransfer.files.length > 0) {
+                handleImageFile(e.dataTransfer.files[0]);
+            }
+        });
+
+        // Switch Built-in Preset Portraits
+        document.getElementById("presetBtn").addEventListener("click", () => {
+            stopActiveMedia();
+            state.presetIndex = (state.presetIndex + 1) % 3;
+            const preset = createPresetCanvas(state.presetIndex);
+            buildAsciiFromSource(preset, true);
+            showToast(`Loaded Studio Artwork #${state.presetIndex + 1}`);
+        });
+
+        // Trigger Shine Wave Button
+        document.getElementById("triggerShineBtn").addEventListener("click", () => {
+            triggerShockwaveAndShine(state.logicalWidth * 0.5, state.logicalHeight * 0.5);
+        });
+
+        // Toggle Control Dock
+        const controlDock = document.getElementById("controlDock");
+        document.getElementById("toggleControlsBtn").addEventListener("click", () => {
+            controlDock.classList.toggle("opacity-0");
+            controlDock.classList.toggle("translate-y-8");
+            controlDock.classList.toggle("pointer-events-none");
+        });
+
+        // Control Bindings
+        document.getElementById("charsetSelect").addEventListener("change", (e) => {
+            state.charset = e.target.value;
+            buildAsciiFromSource(currentSourceImage, false);
+        });
+
+        document.getElementById("customCharsInput").addEventListener("input", (e) => {
+            state.customChars = e.target.value;
+            state.charset = "custom";
+            document.getElementById("charsetSelect").value = "custom";
+            buildAsciiFromSource(currentSourceImage, false);
+        });
+
+        document.getElementById("colorModeSelect").addEventListener("change", (e) => {
+            state.colorMode = e.target.value;
+            buildAsciiFromSource(currentSourceImage, false);
+        });
+
+        document.getElementById("densitySlider").addEventListener("input", (e) => {
+            state.cellSize = parseInt(e.target.value, 10);
+            document.getElementById("densityVal").textContent = `${state.cellSize}px`;
+            buildAsciiFromSource(currentSourceImage, false);
+        });
+
+        document.getElementById("brightnessSlider").addEventListener("input", (e) => {
+            state.brightness = parseFloat(e.target.value);
+            document.getElementById("brightnessVal").textContent = `${state.brightness.toFixed(2)}x`;
+            buildAsciiFromSource(currentSourceImage, false);
+        });
+
+        document.getElementById("contrastSlider").addEventListener("input", (e) => {
+            state.contrast = parseFloat(e.target.value);
+            document.getElementById("contrastVal").textContent = state.contrast.toFixed(2);
+            buildAsciiFromSource(currentSourceImage, false);
+        });
+
+        document.getElementById("rippleStrengthSlider").addEventListener("input", (e) => {
+            state.rippleStrength = parseInt(e.target.value, 10);
+            document.getElementById("rippleStrengthVal").textContent = `${state.rippleStrength}px`;
+        });
+
+        // Crisp 4K PNG Snapshot Export
+        document.getElementById("exportBtn").addEventListener("click", () => {
+            const exportCanvas = document.createElement("canvas");
+            const scale4K = Math.max(2, Math.round(3840 / Math.max(state.logicalWidth, state.logicalHeight)));
+            exportCanvas.width = state.logicalWidth * scale4K;
+            exportCanvas.height = state.logicalHeight * scale4K;
+
+            const eCtx = exportCanvas.getContext("2d");
+            eCtx.scale(scale4K, scale4K);
+            eCtx.fillStyle = "#050507";
+            eCtx.fillRect(0, 0, state.logicalWidth, state.logicalHeight);
+
+            const fontSize = Math.max(5, Math.round(state.cellSize * 1.15));
+            eCtx.font = `700 ${fontSize}px "JetBrains Mono", "Noto Sans Devanagari", monospace`;
+            eCtx.textAlign = "center";
+            eCtx.textBaseline = "middle";
+
+            for (let i = 0; i < asciiGrid.length; i++) {
+                const cell = asciiGrid[i];
+                if (cell.char === " " || cell.lum < 0.035) continue;
+                eCtx.fillStyle = `rgb(${cell.r | 0},${cell.g | 0},${cell.b | 0})`;
+                eCtx.fillText(cell.char, cell.cx, cell.cy);
+            }
+
+            const link = document.createElement("a");
+            link.download = `chroma-ascii-4k-${Date.now()}.png`;
+            link.href = exportCanvas.toDataURL("image/png");
+            link.click();
+            showToast("4K PNG Downloaded!");
+        });
+
+        // Window Resize Handler
+        let resizeTimeout = null;
+        window.addEventListener("resize", () => {
+            clearTimeout(resizeTimeout);
+            resizeTimeout = setTimeout(() => {
+                if (currentSourceImage) buildAsciiFromSource(currentSourceImage, false);
+            }, 150);
+        });
+
+        // Initialize Studio on Load
+        window.addEventListener("load", () => {
+            const initialPortrait = createPresetCanvas(0);
+            buildAsciiFromSource(initialPortrait, true);
+            requestAnimationFrame(renderLoop);
+        });
+    </script>
+</body>
+
+</html>
